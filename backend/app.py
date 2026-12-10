@@ -14,6 +14,7 @@ if ROOT_DIR not in sys.path:
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 from backend.database.db import init_db
+from backend.routes.accounts import accounts_bp
 from backend.routes.analyze import analyze_bp, get_predictor
 from backend.routes.auth import auth_bp
 
@@ -34,6 +35,7 @@ def create_app():
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(analyze_bp, url_prefix="/api")
+    app.register_blueprint(accounts_bp, url_prefix="/api/accounts")
 
     @app.route("/api/health", methods=["GET"])
     def health_check():

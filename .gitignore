@@ -1,17 +1,13 @@
-# Python virtual environment & cache
-venv/
-__pycache__/
-*.pyc
-
-# Large dataset & heavy files (keep metrics.json, ignore raw CSV)
-ml/datasets/*.csv
-ml/datasets/*.zip
-
-# Secrets & environment variables
+# Environments & Secrets
 .env
 backend/.env
 frontend/.env
+venv/
+__pycache__/
+*.py[cod]
 
-# Node / React dependencies
+# Node & Build Outputs
+node_modules/
 frontend/node_modules/
 frontend/dist/
+.DS_Store

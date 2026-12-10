@@ -1,11 +1,12 @@
 flask
 flask-cors
 flask-jwt-extended
-pymongo[srv]
+pymongo
+certifi
 python-dotenv
-bcrypt
 scikit-learn
-pandas
-numpy
 joblib
+numpy
+scipy
+werkzeug
 gunicorn

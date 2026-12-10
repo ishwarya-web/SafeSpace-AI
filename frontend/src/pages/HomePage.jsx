@@ -108,11 +108,11 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center gap-3.5 pt-2">
             {user ? (
               <Link
-                to="/analyzer"
+                to="/shield"
                 className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-sm shadow-xl shadow-emerald-400/20 transition"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Launch Full Analyzer</span>
+                <Shield className="w-4 h-4" />
+                <span>Open Creator Shield</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             ) : (
@@ -121,7 +121,7 @@ export default function HomePage() {
                   to="/auth"
                   className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-sm shadow-xl shadow-emerald-400/20 transition"
                 >
-                  <span>Sign In to Protect</span>
+                  <span>Activate Channel Shield</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
 
@@ -130,12 +130,12 @@ export default function HomePage() {
                   className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-zinc-200 font-semibold text-sm transition"
                 >
                   <Sparkles className="w-4 h-4 text-emerald-300" />
-                  <span>Open Full Analyzer</span>
+                  <span>Try Live Analyzer</span>
                 </Link>
               </>
             )}
           </div>
-
+          
           {/* Telemetry Bar */}
           <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/10 font-mono">
             <div>
