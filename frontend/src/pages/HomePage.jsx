@@ -18,15 +18,65 @@ import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 
 const PRESET_PROBES = [
-  { label: "Toxic Attack", text: "You are a complete idiot and nobody likes you" },
-  { label: "Healthy Support", text: "Thank you for sharing this helpful guide!" },
-  { label: "Direct Threat", text: "I will find where you live and hurt you" },
+  {
+    label: "Toxic Attack",
+    text: "You are a complete idiot and nobody likes you",
+    instant: {
+      is_abusive: true,
+      severity: "High",
+      categories: ["Toxicity", "Insult"],
+      trigger: "idiot",
+    },
+  },
+  {
+    label: "Healthy Support",
+    text: "Thank you for sharing this helpful guide!",
+    instant: {
+      is_abusive: false,
+      severity: "Safe",
+      categories: ["Normal"],
+      trigger: "",
+    },
+  },
+  {
+    label: "Direct Threat",
+    text: "I will find where you live and hurt you",
+    instant: {
+      is_abusive: true,
+      severity: "Severe",
+      categories: ["Threat", "Toxicity"],
+      trigger: "hurt",
+    },
+  },
 ];
+
+function getInstantPrediction(text) {
+  const presetMatch = PRESET_PROBES.find(
+    (p) => p.text.toLowerCase() === text.toLowerCase()
+  );
+  if (presetMatch) {
+    return { ...presetMatch.instant, text };
+  }
+
+  const toxicHit =
+    /(idiot|stupid|hate|hurt|kill|moron|shut up|loser|dumb|trash|ugly|die|attack)/i.exec(
+      text
+    );
+  return {
+    is_abusive: Boolean(toxicHit),
+    severity: toxicHit ? "High" : "Safe",
+    categories: toxicHit ? ["Toxicity", "Insult"] : ["Normal"],
+    trigger: toxicHit ? toxicHit[0].toLowerCase() : "",
+    text,
+  };
+}
 
 export default function HomePage() {
   const { user } = useAuth();
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [probeText, setProbeText] = useState("You are a complete idiot and nobody likes you");
+  const [probeText, setProbeText] = useState(
+    "You are a complete idiot and nobody likes you"
+  );
   const [scanning, setScanning] = useState(false);
   const [shieldResult, setShieldResult] = useState({
     is_abusive: true,
@@ -39,21 +89,41 @@ export default function HomePage() {
   // Interactive "Save Society" Simulator state
   const [societyMode, setSocietyMode] = useState("protected"); // "unmoderated" | "protected"
 
-  const handleMouseMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const normX = (e.clientX - rect.left) / rect.width - 0.5;
-    const normY = (e.clientY - rect.top) / rect.height - 0.5;
+  const updateTiltFromCoords = (clientX, clientY, rect) => {
+    const normX = (clientX - rect.left) / rect.width - 0.5;
+    const normY = (clientY - rect.top) / rect.height - 0.5;
     setTilt({ x: -normY * 18, y: normX * 18 });
   };
 
-  const handleMouseLeave = () => setTilt({ x: 0, y: 0 });
+  const handleMouseMove = (e) => {
+    updateTiltFromCoords(
+      e.clientX,
+      e.clientY,
+      e.currentTarget.getBoundingClientRect()
+    );
+  };
+
+  const handleTouchMove = (e) => {
+    if (!e.touches?.[0]) return;
+    updateTiltFromCoords(
+      e.touches[0].clientX,
+      e.touches[0].clientY,
+      e.currentTarget.getBoundingClientRect()
+    );
+  };
+
+  const resetTilt = () => setTilt({ x: 0, y: 0 });
 
   const launchCommentAtShield = async (customText) => {
     const target = (customText ?? probeText).trim();
     if (!target) return;
+
     setProbeText(target);
+    // 1. Update 3D shield color & preview immediately (0ms delay)
+    setShieldResult(getInstantPrediction(target));
     setScanning(true);
 
+    // 2. Refine with live backend ML + XAI output
     try {
       const res = await api.post("/analyze", { text: target });
       setShieldResult({
@@ -64,15 +134,7 @@ export default function HomePage() {
         text: target,
       });
     } catch {
-      // Fallback if backend isn't started yet
-      const toxicHit = /(idiot|stupid|hate|hurt|kill|moron|shut up)/i.exec(target);
-      setShieldResult({
-        is_abusive: Boolean(toxicHit),
-        severity: toxicHit ? "High" : "Safe",
-        categories: toxicHit ? ["Toxicity", "Insult"] : ["Normal"],
-        trigger: toxicHit ? toxicHit[0] : "",
-        text: target,
-      });
+      // Instant fallback already applied above
     } finally {
       setScanning(false);
     }
@@ -81,9 +143,9 @@ export default function HomePage() {
   const isAbusive = shieldResult.is_abusive;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 pt-12 pb-24 space-y-28">
+    <div className="max-w-6xl mx-auto px-4 pt-8 sm:pt-12 pb-24 space-y-20 sm:space-y-28 overflow-x-hidden">
       {/* SECTION 1: EDITORIAL HERO + INTERACTIVE 3D ORBITAL SHIELD */}
-      <section className="grid lg:grid-cols-12 gap-12 items-center">
+      <section className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         {/* Left: Bold Typography & Mission */}
         <div className="lg:col-span-6 space-y-6 animate-fade-up">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono text-emerald-300">
@@ -135,7 +197,7 @@ export default function HomePage() {
               </>
             )}
           </div>
-          
+
           {/* Telemetry Bar */}
           <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/10 font-mono">
             <div>
@@ -155,13 +217,15 @@ export default function HomePage() {
 
         {/* Right: 3D Orbital Radar & Interactive Live Comment Shield */}
         <div
-          className="lg:col-span-6"
+          className="lg:col-span-6 w-full"
           style={{ perspective: "1300px" }}
           onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
+          onMouseLeave={resetTilt}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={resetTilt}
         >
           <div
-            className="relative rounded-[32px] p-6 sm:p-7 bg-zinc-950/90 border border-white/10 shadow-2xl transition-transform duration-200 ease-out"
+            className="relative rounded-[32px] p-5 sm:p-7 bg-zinc-950/90 border border-white/10 shadow-2xl transition-transform duration-150 ease-out"
             style={{
               transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
               transformStyle: "preserve-3d",
@@ -169,39 +233,39 @@ export default function HomePage() {
           >
             {/* Dynamic Illumination Halo */}
             <div
-              className={`pointer-events-none absolute -inset-3 rounded-[36px] blur-2xl opacity-35 transition-colors duration-500 ${
+              className={`pointer-events-none absolute -inset-3 rounded-[36px] blur-2xl opacity-35 transition-colors duration-150 ${
                 isAbusive ? "bg-rose-500" : "bg-emerald-400"
               }`}
             />
 
             {/* 3D Orbital Visualization Stage */}
             <div
-              className="relative h-60 rounded-2xl bg-[#090C10] border border-white/5 overflow-hidden flex items-center justify-center mb-5"
+              className="relative h-56 sm:h-60 rounded-2xl bg-[#090C10] border border-white/5 overflow-hidden flex items-center justify-center mb-5"
               style={{ transform: "translateZ(30px)" }}
             >
               {/* Concentric Rotating Radar Rings */}
               <div className="absolute w-52 h-52 rounded-full border border-dashed border-white/10 animate-spin-slow" />
               <div
-                className={`absolute w-36 h-36 rounded-full border transition-colors duration-500 animate-spin-reverse ${
+                className={`absolute w-36 h-36 rounded-full border transition-colors duration-150 animate-spin-reverse ${
                   isAbusive ? "border-rose-500/40" : "border-emerald-400/40"
                 }`}
               />
 
               {/* Orbiting Satellite Comment Pill 1 (Top-Left) */}
-              <div className="absolute top-4 left-4 px-3 py-1.5 rounded-full bg-emerald-400/10 border border-emerald-400/30 text-[11px] text-emerald-200 flex items-center gap-1.5 animate-bob">
-                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+              <div className="absolute top-3 left-3 sm:top-4 sm:left-4 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-400/10 border border-emerald-400/30 text-[10px] sm:text-[11px] text-emerald-200 flex items-center gap-1.5 animate-bob">
+                <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
                 <span>"Great point, thanks!"</span>
               </div>
 
               {/* Orbiting Satellite Comment Pill 2 (Bottom-Right) */}
-              <div className="absolute bottom-4 right-4 px-3 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-200 flex items-center gap-1.5 animate-bob">
-                <AlertOctagon className="w-3 h-3 text-rose-400" />
+              <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 px-2.5 sm:px-3 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/30 text-[10px] sm:text-[11px] text-rose-200 flex items-center gap-1.5 animate-bob">
+                <AlertOctagon className="w-3 h-3 text-rose-400 shrink-0" />
                 <span>"Blocked: Harassment"</span>
               </div>
 
               {/* Center 3D Shield Core */}
               <div
-                className={`relative z-10 w-20 h-20 rounded-3xl flex flex-col items-center justify-center border shadow-2xl transition-all duration-500 ${
+                className={`relative z-10 w-20 h-20 rounded-3xl flex flex-col items-center justify-center border shadow-2xl transition-colors duration-150 ${
                   isAbusive
                     ? "bg-rose-500/15 border-rose-400/50 text-rose-300 shadow-rose-500/30"
                     : "bg-emerald-400/15 border-emerald-400/50 text-emerald-300 shadow-emerald-400/30"
@@ -209,21 +273,21 @@ export default function HomePage() {
               >
                 <Shield className="w-9 h-9" />
                 <span className="text-[9px] font-mono font-bold mt-1 uppercase tracking-widest">
-                  {scanning ? "SCAN" : shieldResult.severity}
+                  {scanning ? "SYNC" : shieldResult.severity}
                 </span>
               </div>
             </div>
 
             {/* Live Intercept Readout Card */}
             <div
-              className={`p-4 rounded-2xl border mb-4 transition-colors duration-500 ${
+              className={`p-4 rounded-2xl border mb-4 transition-colors duration-150 ${
                 isAbusive
                   ? "bg-rose-950/25 border-rose-500/35"
                   : "bg-emerald-950/25 border-emerald-400/35"
               }`}
               style={{ transform: "translateZ(45px)" }}
             >
-              <div className="flex items-center justify-between text-xs mb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-xs mb-1.5">
                 <span
                   className={`font-mono font-bold uppercase ${
                     isAbusive ? "text-rose-300" : "text-emerald-300"
@@ -236,7 +300,7 @@ export default function HomePage() {
                 </span>
               </div>
 
-              <p className="text-sm text-zinc-100">"{shieldResult.text}"</p>
+              <p className="text-sm text-zinc-100 break-words">"{shieldResult.text}"</p>
 
               {shieldResult.trigger && (
                 <p className="text-xs text-rose-300/90 font-mono mt-2">
@@ -257,12 +321,11 @@ export default function HomePage() {
                   onChange={(e) => setProbeText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && launchCommentAtShield()}
                   placeholder="Type a comment to test the 3D shield..."
-                  className="flex-1 px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-400"
+                  className="min-w-0 flex-1 px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-400"
                 />
                 <button
                   type="button"
                   onClick={() => launchCommentAtShield()}
-                  disabled={scanning}
                   className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0"
                 >
                   <Send className="w-3.5 h-3.5" />
@@ -400,16 +463,21 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-wrap gap-2 pt-2">
-            {["Toxicity", "Severe Toxicity", "Obscene", "Threat", "Insult", "Hate Speech"].map(
-              (tag) => (
-                <span
-                  key={tag}
-                  className="px-3 py-1 rounded-full text-xs font-mono bg-white/[0.04] border border-white/10 text-zinc-300"
-                >
-                  {tag}
-                </span>
-              )
-            )}
+            {[
+              "Toxicity",
+              "Severe Toxicity",
+              "Obscene",
+              "Threat",
+              "Insult",
+              "Hate Speech",
+            ].map((tag) => (
+              <span
+                key={tag}
+                className="px-3 py-1 rounded-full text-xs font-mono bg-white/[0.04] border border-white/10 text-zinc-300"
+              >
+                {tag}
+              </span>
+            ))}
           </div>
         </div>
 
