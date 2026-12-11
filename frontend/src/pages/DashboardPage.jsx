@@ -163,7 +163,7 @@ export default function DashboardPage() {
                 key={item.id}
                 className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               >
-                <p className="text-sm text-slate-200">{item.text}</p>
+                <p className="text-sm text-slate-200 break-words">{item.text}</p>
                 <div className="flex items-center gap-2 shrink-0 text-xs">
                   <span className="text-slate-400">{item.predicted_categories.join(", ")}</span>
                   <span className="px-2.5 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/25 font-semibold">
