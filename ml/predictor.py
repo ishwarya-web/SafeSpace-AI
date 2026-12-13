@@ -31,7 +31,7 @@ class SafeSpacePredictor:
 
         if not os.path.exists(model_path):
             raise FileNotFoundError(
-                f"Model not found at {model_path}. Run `ml/train.py` first."
+                f"Model not found at {model_path}. Run `python ml/train.py` first."
             )
 
         bundle = joblib.load(model_path)
@@ -59,10 +59,10 @@ class SafeSpacePredictor:
         if (
             "threat" in flagged_keys
             or "severe_toxic" in flagged_keys
-            or severity_score >= 0.75
+            or severity_score >= 0.78
         ):
             level = "High"
-        elif severity_score >= 0.48 or len(flagged_keys) >= 2:
+        elif severity_score >= 0.52 or len(flagged_keys) >= 2:
             level = "Moderate"
         else:
             level = "Low"
@@ -119,7 +119,7 @@ class SafeSpacePredictor:
             "highlighted_words": [],
         }
 
-    def predict(self, text: str, threshold: float = 0.5) -> dict:
+    def predict(self, text: str, threshold: float = 0.65) -> dict:
         cleaned = clean_text(text)
         if not cleaned:
             return {
@@ -170,6 +170,8 @@ if __name__ == "__main__":
     predictor = SafeSpacePredictor()
     test_comments = [
         "Thank you for sharing this tutorial, very clear explanation!",
+        "You killed it on this video, insane editing skills!",
+        "You are not stupid at all, great question.",
         "You are such a stupid idiot and a pathetic loser.",
         "I will find where you live and hurt you badly.",
     ]
